@@ -68,5 +68,3 @@ docker compose down
 ```
 
 Lệnh này dừng stack nhưng giữ named volumes và dữ liệu MinIO. Không thêm `-v` nếu không chủ ý xóa dữ liệu.
-
-Chi tiết kiến trúc, kiểm thử và nội dung báo cáo: [docs/final-report.md](docs/final-report.md).
