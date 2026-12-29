@@ -1,78 +1,150 @@
-# MyMiniCloud — Nhóm 19
+# MyMiniCloud
 
-<p align="center"><strong>Containerized Infrastructure Lab</strong><br/>Academic team project · Docker Compose · Nginx · Flask · MariaDB · Keycloak · MinIO · DNS · Prometheus · Grafana</p>
+**A local, containerized cloud-infrastructure lab demonstrating service networking, API routing, identity, persistence, object storage, DNS, and monitoring.**
 
-[Architecture diagram](docs/architecture.md) · [Local demo and runbook](docs/runbook.md) · [Compose configuration](docker-compose.yml)
+![Docker Compose](https://img.shields.io/badge/Docker_Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Nginx](https://img.shields.io/badge/Nginx-009639?style=flat-square&logo=nginx&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-17202a?style=flat-square&logo=flask&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white)
 
+[Architecture](docs/architecture.md) · [Runbook & demo checks](docs/runbook.md) · [Tiếng Việt](docs/README.vi.md)
 
-MiniCloud mô phỏng 9 vai trò máy chủ bằng Docker Compose: Web, Application, Database, Identity, Object Storage, DNS, Monitoring, Grafana và API Gateway. Hai web node, Node Exporter, Nginx Exporter và tác vụ khởi tạo MinIO là các container phụ trợ để kiểm thử và vận hành.
+> **Project status:** Academic team project (Group 19), Ton Duc Thang University. The repository models a local learning environment, not a production cloud provider or a claim of production-grade reliability. The checks below describe expected outcomes of the checked-in configuration; they are not a record of a completed runtime verification.
 
-## Cấu trúc
+## Overview
 
-- Mỗi service có thư mục riêng với source/configuration/Dockerfile của service đó.
-- `docker-compose.yml`, `.env.example` và `README.md` ở thư mục gốc là điểm vào chung.
-- Compose phụ cho demo Web/Storage nằm trong `web-frontend-server/`; compose Monitoring nằm trong `monitoring-grafana-dashboard-server/`. Dùng compose gốc để chạy toàn stack.
-- SQL khởi tạo nằm trong `relational-database-server/init/`.
-- [Sơ đồ kiến trúc](docs/architecture.md) và [hướng dẫn demo/kiểm tra](docs/runbook.md) nằm trong `docs/`.
-- Đề bài gốc `Báo Cáo Cuối Kỳ.docx` được giữ nguyên ở thư mục gốc; tài liệu dự án nằm trong `docs/`.
+MyMiniCloud connects a small web workload to supporting services through one Docker Compose environment. It makes common infrastructure concepts visible and repeatable: routing, load distribution, relational data, OIDC-based identity, object storage, internal name resolution, and basic metrics.
 
-## Chạy local (PowerShell)
+| Capability | Implementation |
+| --- | --- |
+| Gateway and routing | Nginx reverse proxy; two web nodes; route prefixes for API and authentication |
+| Backend and database | Flask JSON endpoints and MariaDB with synthetic demonstration records |
+| Identity | Keycloak OIDC realm; a protected resource validates JWTs |
+| Object storage | S3-compatible MinIO and an initialization task |
+| Internal DNS | BIND9 service-name records |
+| Monitoring | Prometheus, Node/Nginx exporters, and a provisioned Grafana dashboard |
+| Orchestration | Docker Compose, isolated local service network, named volumes and health checks |
 
-1. Tạo `.env` từ `.env.example`, sau đó điền các biến bắt buộc đang để trống bằng giá trị riêng. Không commit `.env`:
+## Architecture
 
-   ```powershell
-   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-   ```
-
-   Cổng host mặc định dùng dải `180xx` vì Windows có thể dành riêng `8080`–`8085`; đổi lại trong `.env` nếu hệ điều hành của bạn cho phép dùng cổng mẫu trong đề.
-
-2. Khởi động toàn bộ stack:
-
-   ```powershell
-   docker compose config --quiet
-   docker compose up --build -d
-   docker compose ps
-   ```
-
-3. Kiểm tra API, route qua Gateway và cân bằng tải:
-
-   ```powershell
-   Invoke-RestMethod http://localhost:18085/hello
-   Invoke-RestMethod http://localhost/api/hello
-   Invoke-RestMethod http://localhost/student
-   1..6 | ForEach-Object {
-     (Invoke-WebRequest http://localhost/ -UseBasicParsing).Headers['X-Served-By']
-   }
-   ```
-
-Các địa chỉ local:
-
-| Thành phần | URL |
-|---|---|
-| Gateway (điểm vào chung) | `http://localhost/` |
-| Web node 1 / 2 | `http://localhost:18080` / `http://localhost:18082` |
-| Backend trực tiếp | `http://localhost:18085` |
-| Keycloak Admin | `http://localhost:18081` |
-| MinIO API / Console | `http://localhost:9000` / `http://localhost:9001` |
-| Prometheus / Grafana | `http://localhost:9090` / `http://localhost:3000` |
-
-Các cổng được bind vào loopback theo mặc định để chỉ máy local truy cập được. Khi triển khai EC2, đặt `GATEWAY_BIND=0.0.0.0` và chỉ mở cổng 80/443 cùng SSH giới hạn theo IP quản trị trong Security Group; không public các cổng quản trị.
-
-## Kiểm thử các dịch vụ
-
-Xem [checklist demo local](docs/runbook.md#2-demo-checkpoints). Đây là hướng dẫn kết quả kỳ vọng, không phải chứng nhận các test đã được chạy.
-
-- Database/API: `/student` và `/students-db` đọc từ `studentdb`.
-- OIDC: xem hướng dẫn trong [docs/runbook.md](docs/runbook.md); realm được import từ `authentication-identity-server/realm/`.
-- DNS: kiểm tra zone với `docker compose exec internal-dns-server named-checkzone cloud.local /etc/bind/db.cloud.local`.
-- Prometheus: `http://localhost:9090/targets`; job `node`, `web-nginx` và `prometheus` phải `UP`.
-- Grafana: dashboard được provision tự động; cấu hình trong `monitoring-grafana-dashboard-server/provisioning/`.
-- MinIO: `object-storage-init` tạo bucket và nạp file mẫu. Nếu file PDF mẫu chưa có, log cảnh báo và bucket `documents` sẽ không có PDF.
-
-## Vòng đời dữ liệu
-
-```powershell
-docker compose down
+```mermaid
+flowchart LR
+  User[Local browser] --> Gateway[Nginx gateway]
+  Gateway -->|/| Web1[Web node 1]
+  Gateway -->|/| Web2[Web node 2]
+  Gateway -->|/api and /student| API[Flask API]
+  Gateway -->|/auth| IDP[Keycloak]
+  API --> SQL[(MariaDB)]
+  API -. JWKS .-> IDP
+  Web1 --> Exporters[Nginx exporters]
+  Web2 --> Exporters
+  Exporters --> Prom[Prometheus]
+  Node[Node Exporter] --> Prom
+  Prom --> Grafana[Grafana]
+  subgraph Supporting local services
+    DNS[BIND DNS]
+    Store[(MinIO)]
+  end
 ```
 
-Lệnh này dừng stack nhưng giữ named volumes và dữ liệu MinIO. Không thêm `-v` nếu không chủ ý xóa dữ liệu.
+See the [detailed architecture](docs/architecture.md) for links to the actual service configuration.
+
+## Getting started
+
+### Prerequisites
+
+- Git and Docker Desktop (Windows/macOS) or Docker Engine with the Compose plugin.
+- A local machine with sufficient memory and disk space for the multi-service lab.
+- A Docker image namespace and local-only credentials for the variables in `.env.example`.
+
+### Quick start (PowerShell)
+
+```powershell
+git clone https://github.com/dhoang15/Nhom19minicloud.git
+cd Nhom19minicloud
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Open `.env` locally and fill its required blank variables. Choose distinct lab credentials. Do **not** commit `.env`, use real student data, or expose management services outside your machine.
+
+```powershell
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps
+```
+
+The initial build may take time; the MinIO image is built from its pinned source tags. Use the [runbook](docs/runbook.md) for troubleshooting and expected route behavior.
+
+### Local endpoints
+
+Default host addresses; see `.env.example` if you need to change a port.
+
+| Service | Local address |
+| --- | --- |
+| Gateway | [http://localhost/](http://localhost/) |
+| Web nodes | http://localhost:18080 and http://localhost:18082 |
+| Flask API | http://localhost:18085/hello |
+| Keycloak | http://localhost:18081 |
+| MinIO API and console | http://localhost:9000 and http://localhost:9001 |
+| Prometheus and Grafana | http://localhost:9090 and http://localhost:3000 |
+| MariaDB | localhost:13306 |
+| Internal DNS | localhost:1053 (TCP/UDP) |
+
+## Demo & validation
+
+After services have started, try these non-destructive local checks:
+
+```powershell
+curl.exe -i http://localhost/healthz
+curl.exe -i http://localhost/api/hello
+curl.exe -i http://localhost/api/secure
+docker compose exec internal-dns-server named-checkzone cloud.local /etc/bind/db.cloud.local
+```
+
+| Check | Expected result |
+| --- | --- |
+| Gateway liveness | HTTP 200 |
+| Routed API health example | HTTP 200 JSON |
+| Protected resource without a bearer token | HTTP 401 |
+| DNS configuration | Zone validation succeeds |
+| Load balancing | Observe `X-Served-By` across repeated gateway requests |
+| Metrics | Prometheus targets are UP when services/exporters are running |
+| Dashboard | Existing CPU, memory and network panels are visible when targets are healthy |
+
+The [runbook](docs/runbook.md) covers load-balancing, service logs, database-backed routes, storage and monitoring. Gateway liveness alone does not prove dependency readiness. Record your own actual runtime results rather than assuming the expected results occurred.
+
+## Repository structure
+
+```text
+Nhom19minicloud/
+├── api-gateway-proxy-server/          Nginx routes and upstreams
+├── web-frontend-server/              Web node 1
+├── web-frontend-server2/             Web node 2
+├── application-backend-server/       Flask API
+├── relational-database-server/init/  MariaDB schema and synthetic seed
+├── authentication-identity-server/   Keycloak initialization and realm
+├── object-storage-server/            MinIO image and sample files
+├── internal-dns-server/              BIND configuration
+├── monitoring-prometheus-server/     Scrape configuration
+├── monitoring-grafana-dashboard-server/  Dashboards and provisioning
+├── docs/                             Architecture and runbook
+├── .env.example
+└── docker-compose.yml
+```
+
+## Operational notes
+
+- Default port bindings in the root Compose are local-only. This setup is for an educational lab; do not expose database, identity or storage administration and monitoring ports to the public internet.
+- A fresh database initialization uses five synthetic sample records. Existing named volumes may retain previous data and are not automatically reseeded when the SQL file changes.
+- Stopping the lab with `docker compose down` preserves named volumes. Do not add `-v` unless you explicitly intend to remove local lab data.
+- The checked-in dashboard covers basic resource metrics. Runtime performance, availability and security assurance are not claimed by this README.
+- This is an academic team implementation. Respect teammates’ contributions and use synthetic data in shared screenshots or demonstrations.
+
+## Contributing
+
+Use a separate branch for improvements and document actual changes, testing commands, observed results, and limitations. Do not commit credentials or runtime data.
+
+**Maintainers:** Group 19 — Ton Duc Thang University. 
