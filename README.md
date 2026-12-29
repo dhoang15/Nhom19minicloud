@@ -1,5 +1,10 @@
 # MyMiniCloud — Nhóm 19
 
+<p align="center"><strong>Containerized Infrastructure Lab</strong><br/>Academic team project · Docker Compose · Nginx · Flask · MariaDB · Keycloak · MinIO · DNS · Prometheus · Grafana</p>
+
+[Architecture diagram](docs/architecture.md) · [Local demo and runbook](docs/runbook.md) · [Compose configuration](docker-compose.yml)
+
+
 MiniCloud mô phỏng 9 vai trò máy chủ bằng Docker Compose: Web, Application, Database, Identity, Object Storage, DNS, Monitoring, Grafana và API Gateway. Hai web node, Node Exporter, Nginx Exporter và tác vụ khởi tạo MinIO là các container phụ trợ để kiểm thử và vận hành.
 
 ## Cấu trúc
@@ -8,7 +13,7 @@ MiniCloud mô phỏng 9 vai trò máy chủ bằng Docker Compose: Web, Applicat
 - `docker-compose.yml`, `.env.example` và `README.md` ở thư mục gốc là điểm vào chung.
 - Compose phụ cho demo Web/Storage nằm trong `web-frontend-server/`; compose Monitoring nằm trong `monitoring-grafana-dashboard-server/`. Dùng compose gốc để chạy toàn stack.
 - SQL khởi tạo nằm trong `relational-database-server/init/`.
-- Hướng dẫn, kiến trúc và báo cáo nằm trong `docs/`.
+- [Sơ đồ kiến trúc](docs/architecture.md) và [hướng dẫn demo/kiểm tra](docs/runbook.md) nằm trong `docs/`.
 - Đề bài gốc `Báo Cáo Cuối Kỳ.docx` được giữ nguyên ở thư mục gốc; tài liệu dự án nằm trong `docs/`.
 
 ## Chạy local (PowerShell)
@@ -16,7 +21,7 @@ MiniCloud mô phỏng 9 vai trò máy chủ bằng Docker Compose: Web, Applicat
 1. Tạo `.env` từ `.env.example`, sau đó điền các biến bắt buộc đang để trống bằng giá trị riêng. Không commit `.env`:
 
    ```powershell
-   Copy-Item .env.example .env
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
    ```
 
    Cổng host mặc định dùng dải `180xx` vì Windows có thể dành riêng `8080`–`8085`; đổi lại trong `.env` nếu hệ điều hành của bạn cho phép dùng cổng mẫu trong đề.
@@ -24,6 +29,7 @@ MiniCloud mô phỏng 9 vai trò máy chủ bằng Docker Compose: Web, Applicat
 2. Khởi động toàn bộ stack:
 
    ```powershell
+   docker compose config --quiet
    docker compose up --build -d
    docker compose ps
    ```
@@ -53,6 +59,8 @@ Các địa chỉ local:
 Các cổng được bind vào loopback theo mặc định để chỉ máy local truy cập được. Khi triển khai EC2, đặt `GATEWAY_BIND=0.0.0.0` và chỉ mở cổng 80/443 cùng SSH giới hạn theo IP quản trị trong Security Group; không public các cổng quản trị.
 
 ## Kiểm thử các dịch vụ
+
+Xem [checklist demo local](docs/runbook.md#2-demo-checkpoints). Đây là hướng dẫn kết quả kỳ vọng, không phải chứng nhận các test đã được chạy.
 
 - Database/API: `/student` và `/students-db` đọc từ `studentdb`.
 - OIDC: xem hướng dẫn trong [docs/runbook.md](docs/runbook.md); realm được import từ `authentication-identity-server/realm/`.
