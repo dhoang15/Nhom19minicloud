@@ -13,12 +13,13 @@ CREATE TABLE IF NOT EXISTS students (
     gpa DECIMAL(3, 2) NOT NULL
 );
 
+-- Synthetic local-only demo records; do not insert real student personal data.
 INSERT INTO students (student_id, fullname, dob, major, gpa) VALUES
-    ('SV001', 'Võ Nguyễn Duy Hoàng', '2006-11-15', 'Information Technology', 3.70),
-    ('SV002', 'Châu Ngọc Đăng Khoa', '2003-08-22', 'Information Technology', 3.50),
-    ('SV003', 'Lê Thành Nam', '2003-12-03', 'Information Technology', 3.80),
-    ('SV004', 'Lê Trần Huy Khang', '2006-10-21', 'Computer Science', 3.60),
-    ('SV005', 'Lê V', '2008-10-04', 'Computer Science', 3.40)
+    ('SV001', 'Demo Student 01', '2000-01-01', 'Information Technology', 3.20),
+    ('SV002', 'Demo Student 02', '2000-01-02', 'Information Technology', 3.40),
+    ('SV003', 'Demo Student 03', '2000-01-03', 'Information Technology', 3.60),
+    ('SV004', 'Demo Student 04', '2000-01-04', 'Computer Science', 3.00),
+    ('SV005', 'Demo Student 05', '2000-01-05', 'Computer Science', 3.30)
 ON DUPLICATE KEY UPDATE
     fullname = VALUES(fullname),
     dob = VALUES(dob),
